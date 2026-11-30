@@ -294,6 +294,22 @@ that job and logs only their names, so they are neither part of the workspace no
 transferred repository they are only as protected on their way as the connection to the runner is, so a runner which
 receives such secrets has to be reachable over TLS only.
 
+## Java-version of a job
+
+The image contains the JDKs of java 17, 21 and 25 in `/usr/local/java/17`, `/usr/local/java/21` and
+`/usr/local/java/25`. A job uses java 25 unless its client selects another java-version. The client selects it by giving
+the job the environment-variable `JAVA_HOME` with the folder of that JDK (see "Secrets of a job" for how environment-
+variables reach a job), for example `JAVA_HOME=/usr/local/java/17`. The value has to be this literal path: the
+environment-variables of a job are not expanded, so a value like `$JAVA_HOME_17` would not work.
+
+`/usr/local/java/bin` (which is in `PATH`) contains one launcher per JDK-tool (`java`, `javac`, `keytool`, ...) which runs
+that tool of the JDK in `JAVA_HOME`, so `java` in `PATH` follows the selection too, not only gradle and flutter which
+evaluate `JAVA_HOME` themselves.
+
+Independently of `JAVA_HOME`, the `gradle.properties` which `EntryPoint.sh` writes declares all three JDKs as
+`org.gradle.java.installations.paths`. A build which declares a java-toolchain (for example `kotlin { jvmToolchain(17) }`)
+therefore uses the JDK of the image instead of downloading one.
+
 ## Make it reachable for the clients
 
 Expose the runner to the clients (directly over TLS as configured above, or via an HTTPS-reverse-proxy). On the

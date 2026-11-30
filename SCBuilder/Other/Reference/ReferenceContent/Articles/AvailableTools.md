@@ -14,7 +14,6 @@ The image installs the following Debian packages:
 - python3
 - python3-pip
 - python3-venv
-- java
 - nodejs
 - npm
 - unzip
@@ -27,6 +26,26 @@ The image installs the following Debian packages:
 - pkg-config
 - libgtk-3-dev
 - ca-certificates
+
+## Java
+
+- Eclipse Temurin JDKs of java 17, 21 and 25 (see the `JDK17`/`JDK21`/`JDK25`-dependency-folders for the exact builds),
+  installed side by side into `/usr/local/java/17`, `/usr/local/java/21` and `/usr/local/java/25`.
+- `maven`
+
+### Selecting the java-version of a build
+
+The JDK which a build uses is the one `JAVA_HOME` points to. When nothing is selected, `JAVA_HOME` is
+`/usr/local/java/25`. To build with another java-version, set `JAVA_HOME` for the build to the folder of that JDK, for
+example `JAVA_HOME=/usr/local/java/17` (for example as `-e JAVA_HOME=/usr/local/java/17` when the container is started).
+The folders are also available as the environment-variables `JAVA_HOME_17`, `JAVA_HOME_21` and `JAVA_HOME_25`.
+
+`/usr/local/java/bin` (which is in `PATH`) contains one launcher per JDK-tool (`java`, `javac`, `keytool`, ...) which runs
+that tool of the JDK in `JAVA_HOME`. So `java` in `PATH` follows the selection too, not only the tools which evaluate
+`JAVA_HOME` themselves (maven, gradle, flutter).
+
+Every JDK uses the shared trust-store `/etc/ssl/certs/java/cacerts`, so the trusted root-CA-certificates of the host are
+trusted regardless of the selected java-version.
 
 ## Node tooling
 

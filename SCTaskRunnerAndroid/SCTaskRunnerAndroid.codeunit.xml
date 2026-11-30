@@ -21,7 +21,9 @@
         <ignoreddependency>AndroidNdk</ignoreddependency>
         <ignoreddependency>AndroidPlatform</ignoreddependency>
         <ignoreddependency>Flutter</ignoreddependency>
-        <ignoreddependency>JDK</ignoreddependency>
+        <ignoreddependency>JDK17</ignoreddependency>
+        <ignoreddependency>JDK21</ignoreddependency>
+        <ignoreddependency>JDK25</ignoreddependency>
       </ignoreddependencies>
     </updatesettings>
   </properties>

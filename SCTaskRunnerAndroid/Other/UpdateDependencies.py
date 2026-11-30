@@ -56,9 +56,9 @@ class Updater:
           can not drift apart environment by environment, depending on where the update ran last. The
           android-platform- and the ndk-pin have to be checked in the same step, because the Flutter-Gradle-plugin
           picks both of them for an app itself (see the Dockerfile).
-        - JDK: the pinned value states the build of a temurin-release, which the download-url of the image is built
-          from. Its form is not the one of the other dependencies, so it is taken over deliberately together with that
-          url. Kept in sync with the JDK-pin of SCBuilder.
+        - JDK17, JDK21, JDK25: each pinned value states the build of a temurin-release of that major-version, which the
+          download-url of the image is built from. Its form is not the one of the other dependencies, so it is taken
+          over deliberately together with that url. Kept in sync with the JDK-pins of SCBuilder.
         - AndroidCmdlineTools, AndroidPlatform, AndroidBuildTools, AndroidNdk: there is no reliable "list of available
           versions"-api for them. Which of them an android-build needs is not a matter of taste either - the platform-
           and the ndk-version are the ones the Flutter-Gradle-plugin states in

@@ -14,7 +14,9 @@
         <ignoreddependency>Codespell</ignoreddependency>
         <ignoreddependency>CursorCli</ignoreddependency>
         <ignoreddependency>DotNetSdk</ignoreddependency>
-        <ignoreddependency>JDK</ignoreddependency>
+        <ignoreddependency>JDK17</ignoreddependency>
+        <ignoreddependency>JDK21</ignoreddependency>
+        <ignoreddependency>JDK25</ignoreddependency>
         <ignoreddependency>Kotlin</ignoreddependency>
         <ignoreddependency>Node</ignoreddependency>
         <ignoreddependency>PlantUML</ignoreddependency>

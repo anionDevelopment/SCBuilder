@@ -42,6 +42,9 @@ org.gradle.vfs.watch=false
 # Compile kotlin inside the gradle-process instead of forking a separate kotlin-daemon-JVM. A flutter-app contains very
 # little kotlin (usually just the activity), so it fits easily, and it avoids a second JVM with its own heap.
 kotlin.compiler.execution.strategy=in-process
+# The JDKs of this image (see the Dockerfile). Gradle does not search /usr/local/java on its own, so without this a build
+# which declares a java-toolchain (e.g. "kotlin { jvmToolchain(17) }") would download a JDK although the image contains it.
+org.gradle.java.installations.paths=${JAVA_HOME_17},${JAVA_HOME_21},${JAVA_HOME_25}
 EOF
 
 exec python3 /usr/local/bin/SCTaskRunnerAndroidCore.py

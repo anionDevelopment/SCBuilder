@@ -5,8 +5,11 @@ ARG DotNetRuntime
 ARG PipIndexUrlArguments
 ARG GoVersion
 ARG PlatformForGoVersion
-ARG JavaVersion
-ARG JavaBuildVersion
+# Exact temurin-builds of the selectable java-major-versions (e.g. "25.0.4+7"), passed in from
+# Other/Resources/Dependencies/JDK<major>/Version.txt. See the java-install below for how a build selects one of them.
+ARG Java17BuildVersion
+ARG Java21BuildVersion
+ARG Java25BuildVersion
 ARG PlatformForJavaVersion=x64
 ARG NodeVersion
 # Exact debian-package-version of chromium (used for the headless browser-based frontend-tests), passed in from
@@ -78,27 +81,52 @@ RUN mkdir /Workspace && \
     rm -rf /var/lib/apt/lists/*
 
 #install java (Eclipse-Temurin). Installed from the Temurin-tarball (like Go) instead of the Debian-openjdk-apt-package so
-#the exact build can be pinned. This is the system-JDK used by maven and other JVM-tooling;
-RUN JAVA_ASSET_VERSION="$(echo "${JavaBuildVersion}" | tr '+' '_')" && \
-    curl -fsSL "https://github.com/adoptium/temurin${JavaVersion}-binaries/releases/download/jdk-${JavaBuildVersion}/OpenJDK${JavaVersion}U-jdk_${PlatformForJavaVersion}_linux_hotspot_${JAVA_ASSET_VERSION}.tar.gz" -o /tmp/java.tar.gz && \
-    mkdir -p /usr/local/java && \
-    tar -C /usr/local/java --strip-components=1 -xzf /tmp/java.tar.gz && \
-    rm /tmp/java.tar.gz
-ENV JAVA_HOME="/usr/local/java"
-ENV PATH="${JAVA_HOME}/bin:${PATH}"
+#the exact build can be pinned. The JDKs of java 17, 21 and 25 are installed side by side into /usr/local/java/<major>, so a
+#build can select the java-version of the app it builds. These folders are a stable interface towards the builds.
+#Selecting a java-version: set JAVA_HOME to the folder of that JDK (e.g. JAVA_HOME=/usr/local/java/17, the folders are also
+#available as JAVA_HOME_17/JAVA_HOME_21/JAVA_HOME_25) for the build. When nothing is selected, java 25 is used.
+#/usr/local/java/bin (which is in PATH) does not contain a JDK but one launcher per JDK-tool ("java", "javac", "keytool", ...)
+#which runs that tool of the JDK in JAVA_HOME. This way "java" in PATH follows the selection too and not only the tools which
+#evaluate JAVA_HOME themselves (maven, gradle, flutter), so a build can never run with two different java-versions mixed.
+RUN install_jdk() { \
+        java_major_version="$1" && \
+        java_build_version="$2" && \
+        java_asset_version="$(echo "${java_build_version}" | tr '+' '_')" && \
+        curl -fsSL "https://github.com/adoptium/temurin${java_major_version}-binaries/releases/download/jdk-${java_build_version}/OpenJDK${java_major_version}U-jdk_${PlatformForJavaVersion}_linux_hotspot_${java_asset_version}.tar.gz" -o /tmp/java.tar.gz && \
+        mkdir -p "/usr/local/java/${java_major_version}" && \
+        tar -C "/usr/local/java/${java_major_version}" --strip-components=1 -xzf /tmp/java.tar.gz && \
+        rm /tmp/java.tar.gz; \
+    } && \
+    install_jdk 17 "${Java17BuildVersion}" && \
+    install_jdk 21 "${Java21BuildVersion}" && \
+    install_jdk 25 "${Java25BuildVersion}" && \
+    printf '%s\n' '#!/bin/sh' '# Runs the JDK-tool this file is called as, from the JDK which JAVA_HOME selects (see the Dockerfile).' 'exec "${JAVA_HOME}/bin/$(basename "$0")" "$@"' > /usr/local/java/RunToolOfSelectedJdk.sh && \
+    chmod +x /usr/local/java/RunToolOfSelectedJdk.sh && \
+    mkdir -p /usr/local/java/bin && \
+    for tool_file in /usr/local/java/17/bin/* /usr/local/java/21/bin/* /usr/local/java/25/bin/*; do \
+        ln -sf /usr/local/java/RunToolOfSelectedJdk.sh "/usr/local/java/bin/$(basename "${tool_file}")" || exit 1; \
+    done
+ENV JAVA_HOME_17="/usr/local/java/17"
+ENV JAVA_HOME_21="/usr/local/java/21"
+ENV JAVA_HOME_25="/usr/local/java/25"
+ENV JAVA_HOME="${JAVA_HOME_25}"
+ENV PATH="/usr/local/java/bin:${PATH}"
 ENV ISRUNNINGINBUILDCONTAINER="true"
 
 #install ca-certificates-java so that the JVM honors the system-wide trust-store. The TrustedRootCA-mechanism of ScriptCollection
 #(see the article "TrustedRootCAs" of its reference, respectively TFCPS_CodeUnit_BuildCodeUnits.__collect_trusted_root_ca_arguments
 #and SCBuilder/EntryPoint.sh) writes host-provided root-CA-certificates into /usr/local/share/ca-certificates/ at container-start and
 #then runs "update-ca-certificates". ca-certificates-java installs the update-hook /etc/ca-certificates/update.d/jks-keystore which
-#that run triggers, so the injected CAs end up in the shared JKS at /etc/ssl/certs/java/cacerts. Temurin was installed above into
-#/usr/local/java and ships its own cacerts under $JAVA_HOME/lib/security/cacerts; we replace that file by a symlink to the shared
-#location so Temurin reads the shared JKS transparently and no second mechanism is required for the JVM. The symlink is created
-#before the apt-install so that the postinst-script of ca-certificates-java populates the keystore against Temurin from the start.
+#that run triggers, so the injected CAs end up in the shared JKS at /etc/ssl/certs/java/cacerts. The Temurin-JDKs were installed
+#above into /usr/local/java/<major> and each of them ships its own cacerts under lib/security/cacerts; we replace that file by a
+#symlink to the shared location in every JDK, so every selectable java-version reads the shared JKS transparently and no second
+#mechanism is required for the JVM. The symlinks are created before the apt-install so that the postinst-script of
+#ca-certificates-java populates the keystore against Temurin from the start.
 #JAVA_HOME and PATH are already set above, so the postinst can resolve "java"/"keytool" via Temurin.
-RUN rm -f "${JAVA_HOME}/lib/security/cacerts" && \
-    ln -sf /etc/ssl/certs/java/cacerts "${JAVA_HOME}/lib/security/cacerts" && \
+RUN for jdk_folder in "${JAVA_HOME_17}" "${JAVA_HOME_21}" "${JAVA_HOME_25}"; do \
+        rm -f "${jdk_folder}/lib/security/cacerts" && \
+        ln -sf /etc/ssl/certs/java/cacerts "${jdk_folder}/lib/security/cacerts" || exit 1; \
+    done && \
     apt-get update && \
     apt-get install -y ca-certificates-java && \
     rm -rf /var/lib/apt/lists/*

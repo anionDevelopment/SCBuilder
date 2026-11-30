@@ -4,6 +4,9 @@ CLAUDE.local.md
 Other/Logs
 __pycache__/
 build/
+# "build/" is meant for the output-folders of python-builds. Git compares case-insensitively on Windows (core.ignorecase),
+# so without this exception "build/" would also exclude the build-scripts of the codeunits in "<codeunit>/Other/Build/".
+!/*/Other/Build/
 *.egg-info/
 
 Other/Resources/Artifacts
