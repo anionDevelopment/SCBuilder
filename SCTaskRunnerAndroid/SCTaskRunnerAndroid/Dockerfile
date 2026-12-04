@@ -2,11 +2,12 @@ ARG image_debian
 FROM ${image_debian}
 ARG CodeUnitVersion
 ARG PipIndexUrlArguments
-# System-JDK: required by the Android-Gradle-Plugin (the toolchain flutter's "appbundle"-build uses). Pinned the same way
-# as SCBuilder pins it (see Other/Resources/Dependencies/JDK/Version.txt): the exact build (JavaBuildVersion, e.g.
-# "25.0.4+7") and its major (JavaVersion, e.g. "25") are both passed in by Other/Build/Build.py.
-ARG JavaVersion
-ARG JavaBuildVersion
+# JDKs: required by the Android-Gradle-Plugin (the toolchain flutter's "appbundle"-build uses). Pinned the same way as
+# SCBuilder pins them (see Other/Resources/Dependencies/JDK<major>/Version.txt): the exact temurin-build of every
+# selectable java-major-version (e.g. "25.0.4+7") is passed in by Other/Build/Build.py.
+ARG Java17BuildVersion
+ARG Java21BuildVersion
+ARG Java25BuildVersion
 # Temurin-architecture-token for the platform the image is built for (x64 or aarch64).
 ARG PlatformForJavaVersion=x64
 # tool-versions: the values are passed in by the build (Other/Build/Build.py) from the corresponding
@@ -42,14 +43,38 @@ ENV PUB_CACHE="/Caches/pub"
 RUN mkdir -p "${GRADLE_USER_HOME}" "${PUB_CACHE}"
 
 #install java (Eclipse-Temurin), required by the Android-Gradle-Plugin. Installed from the Temurin-tarball, same
-#mechanism/pin as SCBuilder used to install it.
-RUN JAVA_ASSET_VERSION="$(echo "${JavaBuildVersion}" | tr '+' '_')" && \
-    curl -fsSL "https://github.com/adoptium/temurin${JavaVersion}-binaries/releases/download/jdk-${JavaBuildVersion}/OpenJDK${JavaVersion}U-jdk_${PlatformForJavaVersion}_linux_hotspot_${JAVA_ASSET_VERSION}.tar.gz" -o /tmp/java.tar.gz && \
-    mkdir -p /usr/local/java && \
-    tar -C /usr/local/java --strip-components=1 -xzf /tmp/java.tar.gz && \
-    rm /tmp/java.tar.gz
-ENV JAVA_HOME="/usr/local/java"
-ENV PATH="${JAVA_HOME}/bin:${PATH}"
+#mechanism/pins/folders as in SCBuilder: the JDKs of java 17, 21 and 25 are installed side by side into
+#/usr/local/java/<major>, so a job can select the java-version of the app it builds. These folders are a stable interface
+#towards the clients.
+#Selecting a java-version: the client sets the environment-variable JAVA_HOME of its job to the folder of that JDK (e.g.
+#JAVA_HOME=/usr/local/java/17, see "Java-version of a job" in the article "Running the runner"). The value has to be the
+#literal path, because the environment-variables of a job are not expanded. When nothing is selected, java 25 is used.
+#/usr/local/java/bin (which is in PATH) does not contain a JDK but one launcher per JDK-tool ("java", "javac", "keytool", ...)
+#which runs that tool of the JDK in JAVA_HOME. This way "java" in PATH follows the selection too and not only the tools which
+#evaluate JAVA_HOME themselves (gradle, flutter), so a job can never run with two different java-versions mixed.
+RUN install_jdk() { \
+        java_major_version="$1" && \
+        java_build_version="$2" && \
+        java_asset_version="$(echo "${java_build_version}" | tr '+' '_')" && \
+        curl -fsSL "https://github.com/adoptium/temurin${java_major_version}-binaries/releases/download/jdk-${java_build_version}/OpenJDK${java_major_version}U-jdk_${PlatformForJavaVersion}_linux_hotspot_${java_asset_version}.tar.gz" -o /tmp/java.tar.gz && \
+        mkdir -p "/usr/local/java/${java_major_version}" && \
+        tar -C "/usr/local/java/${java_major_version}" --strip-components=1 -xzf /tmp/java.tar.gz && \
+        rm /tmp/java.tar.gz; \
+    } && \
+    install_jdk 17 "${Java17BuildVersion}" && \
+    install_jdk 21 "${Java21BuildVersion}" && \
+    install_jdk 25 "${Java25BuildVersion}" && \
+    printf '%s\n' '#!/bin/sh' '# Runs the JDK-tool this file is called as, from the JDK which JAVA_HOME selects (see the Dockerfile).' 'exec "${JAVA_HOME}/bin/$(basename "$0")" "$@"' > /usr/local/java/RunToolOfSelectedJdk.sh && \
+    chmod +x /usr/local/java/RunToolOfSelectedJdk.sh && \
+    mkdir -p /usr/local/java/bin && \
+    for tool_file in /usr/local/java/17/bin/* /usr/local/java/21/bin/* /usr/local/java/25/bin/*; do \
+        ln -sf /usr/local/java/RunToolOfSelectedJdk.sh "/usr/local/java/bin/$(basename "${tool_file}")" || exit 1; \
+    done
+ENV JAVA_HOME_17="/usr/local/java/17"
+ENV JAVA_HOME_21="/usr/local/java/21"
+ENV JAVA_HOME_25="/usr/local/java/25"
+ENV JAVA_HOME="${JAVA_HOME_25}"
+ENV PATH="/usr/local/java/bin:${PATH}"
 
 #install flutter (same mechanism SCBuilder used). Only the android-artifacts are precached (this runner never builds
 #the web-/windows-/linux-desktop-targets).
@@ -69,7 +94,7 @@ RUN git clone https://github.com/flutter/flutter.git -b ${FlutterVersion} --dept
 #itself and changes them from Flutter-release to Flutter-release, so both pins have to be checked whenever
 #FlutterVersion is bumped. They do not have to be determined by running a build for it: the plugin states them in
 #"packages/flutter_tools/gradle/src/main/kotlin/FlutterExtension.kt" of the flutter-repository, where "compileSdkVersion"
-#is the platform-version to pin here and "ndkVersion" is the ndk-version (checked for 3.47.4, which states 36 and
+#is the platform-version to pin here and "ndkVersion" is the ndk-version (checked for 3.50.1, which states 36 and
 #28.2.13676358). The build-tools-version is not stated by flutter: it is the one the Android-Gradle-plugin of the built
 #app asks for, so it follows that plugin and not the Flutter-release.
 #The SDK-licenses are accepted regardless (accepting them otherwise needs an interactive confirmation) and

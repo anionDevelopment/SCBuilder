@@ -184,8 +184,8 @@ class Updater:
         - CursorCli: its version is not of the form "<major>.<minor>.<patch>", so it is updated by this script itself.
         - DotNetSdk: the pinned value is the feature-band of the apt-package "dotnet-sdk-<band>", which is taken over
           deliberately when the image moves to another band.
-        - JDK: the pinned value states the build of a temurin-release, which the download-url of the image is built from,
-          so it is taken over deliberately together with that url.
+        - JDK17, JDK21, JDK25: each pinned value states the build of a temurin-release of that major-version, which the
+          download-url of the image is built from, so it is taken over deliberately together with that url.
         - Node: the major-version is the one which the nodesource-setup-script expects, so it is taken over deliberately."""
         self.__register_npm_dependency("AngularCli", "@angular/cli")
         self.__register_pypi_dependency("AzureCli", "azure-cli")

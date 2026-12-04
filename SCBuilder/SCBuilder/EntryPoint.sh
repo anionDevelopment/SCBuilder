@@ -9,7 +9,7 @@
 # The <name>-part becomes the filename inside /usr/local/share/ca-certificates/, uniqueness across the three forms is enforced on the
 # host-side (see ScriptCollection.TFCPS.TFCPS_CodeUnit_BuildCodeUnits.__collect_trusted_root_ca_arguments). After writing the files
 # update-ca-certificates refreshes the system-wide trust-store at /etc/ssl/certs/ca-certificates.crt, and the ca-certificates-java-hook
-# installed in the Dockerfile mirrors them into the JVM trust-store (which ${JAVA_HOME}/lib/security/cacerts is symlinked to). This way
+# installed in the Dockerfile mirrors them into the JVM trust-store (which lib/security/cacerts of every installed JDK is symlinked to). This way
 # git/curl/.NET/python-via-env/JVM all trust the injected CAs for every build-step that follows.
 trusted_root_ca_target="/usr/local/share/ca-certificates"
 trusted_root_ca_source="/Workspace/RootCAs"

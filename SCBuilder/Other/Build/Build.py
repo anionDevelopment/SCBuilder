@@ -13,14 +13,19 @@ def build():
     resources_folder=os.path.join(tf.get_codeunit_folder(),"Other","Resources")
     def dependency_version(dependency_name:str)->str:
         return tf.tfcps_Tools_General.get_dependency_version_in_resources_folder(resources_folder,dependency_name)
-    # the exact java-build (e.g. "25.0.4_7") is the JDK-pin; JavaVersion is its major (e.g. "25"). This is the same
-    # JDK/Version.txt that ScriptCollection reads for the PlantUML-rendering, so the system-JDK matches that JDK.
-    java_build_version=dependency_version("JDK")
+    # every selectable java-major-version (see the java-install in the Dockerfile) has its own pin
+    # Other/Resources/Dependencies/JDK<major>/Version.txt which states the exact temurin-build (e.g. "25.0.4+7").
+    def java_build_version(java_major_version:str)->str:
+        result=dependency_version(f"JDK{java_major_version}")
+        if result.split(".")[0]!=java_major_version:
+            raise ValueError(f"The pin of JDK{java_major_version} states the build \"{result}\" which is not a build of java {java_major_version}.")
+        return result
     # each build-arg is read from the corresponding Other/Resources/Dependencies/<dependency>/Version.txt-file
     build_arguments={
         "image_debian":tf.tfcps_Tools_General.oci_image_manager.get_registry_address_for_image_with_default_tag(tf.get_repository_folder(),"Debian"),
-        "JavaVersion":java_build_version.split(".")[0],
-        "JavaBuildVersion":java_build_version,
+        "Java17BuildVersion":java_build_version("17"),
+        "Java21BuildVersion":java_build_version("21"),
+        "Java25BuildVersion":java_build_version("25"),
         "KotlinVersion":dependency_version("Kotlin"),
         "NodeVersion":dependency_version("Node"),
         "ChromiumVersion":dependency_version("Chromium"),

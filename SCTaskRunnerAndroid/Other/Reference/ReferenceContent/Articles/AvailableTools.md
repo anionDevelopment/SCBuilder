@@ -18,7 +18,9 @@ with flutter.
 
 ## Java
 
-- Eclipse Temurin JDK, installed from the official Temurin-tarball (required by the Android-Gradle-Plugin).
+- Eclipse Temurin JDKs of java 17, 21 and 25, installed from the official Temurin-tarballs into `/usr/local/java/17`,
+  `/usr/local/java/21` and `/usr/local/java/25` (required by the Android-Gradle-Plugin). Java 25 is used unless a job
+  selects another one, see "Java-version of a job" in [Running the runner](./RunningTheRunner.md).
 
 ## Flutter / Android
 
