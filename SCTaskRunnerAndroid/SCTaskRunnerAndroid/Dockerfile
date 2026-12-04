@@ -94,7 +94,7 @@ RUN git clone https://github.com/flutter/flutter.git -b ${FlutterVersion} --dept
 #itself and changes them from Flutter-release to Flutter-release, so both pins have to be checked whenever
 #FlutterVersion is bumped. They do not have to be determined by running a build for it: the plugin states them in
 #"packages/flutter_tools/gradle/src/main/kotlin/FlutterExtension.kt" of the flutter-repository, where "compileSdkVersion"
-#is the platform-version to pin here and "ndkVersion" is the ndk-version (checked for 3.47.4, which states 36 and
+#is the platform-version to pin here and "ndkVersion" is the ndk-version (checked for 3.50.1, which states 36 and
 #28.2.13676358). The build-tools-version is not stated by flutter: it is the one the Android-Gradle-plugin of the built
 #app asks for, so it follows that plugin and not the Flutter-release.
 #The SDK-licenses are accepted regardless (accepting them otherwise needs an interactive confirmation) and
